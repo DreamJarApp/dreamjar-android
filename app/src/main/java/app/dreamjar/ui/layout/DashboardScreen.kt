@@ -24,24 +24,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
-import app.dreamjar.helper.DashboardHelper
-import app.dreamjar.model.Dream
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.dreamjar.QuickSaveActivity
+import app.dreamjar.model.DreamEntity
+import app.dreamjar.viewmodel.DashboardViewModel
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-// Flag so total saved animation plays only once per cold start
+// Play the animation once per cold start
 private var summaryAnimationPlayed = false
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DashboardScreen() {
-    val dreams = DashboardHelper.getDreams()
+fun DashboardScreen(viewModel: DashboardViewModel = viewModel()) {
+    val dreams by viewModel.dreams.collectAsState()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    // Sidebar (drawer) items
     val drawerItems = listOf(
         "Insights" to Icons.Default.ShowChart,
         "Archive" to Icons.Default.Archive,
@@ -64,7 +64,7 @@ fun DashboardScreen() {
                         label = { Text(label) },
                         icon = { Icon(icon, contentDescription = label) },
                         selected = false,
-                        onClick = { /* TODO: navigate */ },
+                        onClick = { /* TODO */ },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
                 }
@@ -96,10 +96,7 @@ fun DashboardScreen() {
                         .background(Color(0xFFF5F5F5)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Everybody has dreams,\nlog yours here and let's make it real together ✨",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                    Text("Everybody has dreams,\nlog yours here and let's make it real together ✨")
                 }
             } else {
                 Column(
@@ -109,11 +106,10 @@ fun DashboardScreen() {
                         .background(Color(0xFFF5F5F5))
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    SummarySectionFlat(dreams = dreams, savedToday = 250) { /* clicking summary -> TODO */ }
+                    SummarySectionFlat(dreams = dreams, savedToday = 250) { /* TODO */ }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Quick actions (Quick Save now opens QuickSaveActivity)
                     QuickActionsSection(
                         onQuickSave = {
                             val intent = Intent(context, QuickSaveActivity::class.java)
@@ -133,9 +129,7 @@ fun DashboardScreen() {
                             DreamCard(
                                 dream = dream,
                                 modifier = Modifier.width(220.dp),
-                                onMoreClick = { dreamId ->
-                                    // TODO: open dream details
-                                }
+                                onMoreClick = { /* TODO */ }
                             )
                         }
                     }
@@ -146,52 +140,7 @@ fun DashboardScreen() {
 }
 
 @Composable
-fun QuickActionsSection(
-    onQuickSave: () -> Unit,
-    onTransfer: () -> Unit,
-    onAnalysis: () -> Unit,
-    onAchievements: () -> Unit
-) {
-    Column {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            QuickActionButton(Icons.Default.Savings, "Quick Save", Modifier.weight(1f), onClick = onQuickSave)
-            QuickActionButton(Icons.Default.SwapHoriz, "Transfer", Modifier.weight(1f), onClick = onTransfer)
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth()) {
-            QuickActionButton(Icons.Default.BarChart, "Analysis", Modifier.weight(1f), onClick = onAnalysis)
-            QuickActionButton(Icons.Default.EmojiEvents, "Achievements", Modifier.weight(1f), onClick = onAchievements)
-        }
-    }
-}
-
-@Composable
-fun QuickActionButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
-    Card(
-        modifier = modifier
-            .padding(4.dp)
-            .clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .padding(12.dp)
-                .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(icon, contentDescription = label, tint = Color(0xFF1565C0), modifier = Modifier.size(28.dp))
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(label, fontSize = 14.sp, color = Color.Black)
-        }
-    }
-}
-
-// ----------------- SummarySectionFlat, SmallStat, EngravedDivider, DreamCard, BottomNavigationBar -----------------
-
-@Composable
-fun SummarySectionFlat(dreams: List<Dream>, savedToday: Int, onClick: () -> Unit) {
+fun SummarySectionFlat(dreams: List<DreamEntity>, savedToday: Int, onClick: () -> Unit) {
     val totalSaved = dreams.sumOf { it.saved }
     val totalDreams = dreams.size
     val totalTarget = dreams.sumOf { it.target }
@@ -200,7 +149,7 @@ fun SummarySectionFlat(dreams: List<Dream>, savedToday: Int, onClick: () -> Unit
     val animTarget = rememberSaveable { mutableStateOf(initialTarget) }
     val animatedValue by animateIntAsState(
         targetValue = animTarget.value,
-        animationSpec = tween(durationMillis = 600, easing = LinearOutSlowInEasing)
+        animationSpec = tween(600, easing = LinearOutSlowInEasing)
     )
 
     LaunchedEffect(Unit) {
@@ -216,7 +165,7 @@ fun SummarySectionFlat(dreams: List<Dream>, savedToday: Int, onClick: () -> Unit
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.White)
-            .clickable { onClick() } // whole block clickable
+            .clickable { onClick() }
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -229,10 +178,7 @@ fun SummarySectionFlat(dreams: List<Dream>, savedToday: Int, onClick: () -> Unit
             overflow = TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             SmallStat("Dreams", "$totalDreams")
             EngravedDivider()
             SmallStat("Needed", "₹$totalTarget")
@@ -262,7 +208,7 @@ fun EngravedDivider() {
 }
 
 @Composable
-fun DreamCard(dream: Dream, modifier: Modifier = Modifier, onMoreClick: (Int) -> Unit = {}) {
+fun DreamCard(dream: DreamEntity, modifier: Modifier = Modifier, onMoreClick: (Int) -> Unit = {}) {
     val progress = if (dream.target > 0) dream.saved.toFloat() / dream.target else 0f
     var mode by remember { mutableStateOf(0) }
 
@@ -281,9 +227,7 @@ fun DreamCard(dream: Dream, modifier: Modifier = Modifier, onMoreClick: (Int) ->
             Column {
                 Text(dream.name, style = MaterialTheme.typography.titleMedium, color = Color.Black)
                 Text("Cost: ₹${dream.target}", fontSize = 12.sp, color = Color.Gray)
-                dream.targetDate?.let {
-                    Text("Target Date: $it", fontSize = 12.sp, color = Color.Gray)
-                }
+                dream.targetDate?.let { Text("Target Date: $it", fontSize = 12.sp, color = Color.Gray) }
             }
 
             Box(
@@ -323,7 +267,7 @@ fun BottomNavigationBar() {
     NavigationBar(containerColor = Color.White) {
         NavigationBarItem(
             selected = true,
-            onClick = { /* TODO: navigate */ },
+            onClick = { /* TODO */ },
             icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
             label = { Text("Home") }
         )
@@ -339,5 +283,48 @@ fun BottomNavigationBar() {
             icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
             label = { Text("Settings") }
         )
+    }
+}
+
+@Composable
+fun QuickActionsSection(
+    onQuickSave: () -> Unit,
+    onTransfer: () -> Unit,
+    onAnalysis: () -> Unit,
+    onAchievements: () -> Unit
+) {
+    Column {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            QuickActionButton(Icons.Default.Savings, "Quick Save", Modifier.weight(1f), onQuickSave)
+            QuickActionButton(Icons.Default.SwapHoriz, "Transfer", Modifier.weight(1f), onTransfer)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            QuickActionButton(Icons.Default.BarChart, "Analysis", Modifier.weight(1f), onAnalysis)
+            QuickActionButton(Icons.Default.EmojiEvents, "Achievements", Modifier.weight(1f), onAchievements)
+        }
+    }
+}
+
+@Composable
+fun QuickActionButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Card(
+        modifier = modifier
+            .padding(4.dp)
+            .clickable { onClick() },
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(12.dp)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(icon, contentDescription = label, tint = Color(0xFF1565C0), modifier = Modifier.size(28.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(label, fontSize = 14.sp, color = Color.Black)
+        }
     }
 }

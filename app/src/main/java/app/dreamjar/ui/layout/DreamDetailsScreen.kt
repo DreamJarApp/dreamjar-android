@@ -1,4 +1,4 @@
-// L2v1 — DreamDetailScreen.kt
+// L3v2 — DreamDetailScreen.kt
 package app.dreamjar.ui.layout
 
 import androidx.compose.foundation.clickable
@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.dreamjar.helper.DashboardHelper
 import app.dreamjar.model.Dream
+import java.text.SimpleDateFormat
+import java.util.*
 import kotlin.math.roundToInt
 
 @Composable
@@ -20,14 +22,20 @@ fun DreamDetailScreen(dreamId: Int) {
 
     if (dream != null) {
         var mode by remember { mutableStateOf(0) } // 0 = %, 1 = saved, 2 = left
-        val progress = if (dream.target > 0) dream.saved.toFloat() / dream.target else 0f
+        val progress = if (dream.targetAmount > 0) {
+            (dream.savedAmount / dream.targetAmount).toFloat()
+        } else 0f
 
         Column(modifier = Modifier.padding(16.dp)) {
             Text(dream.name, style = MaterialTheme.typography.headlineSmall)
             Spacer(modifier = Modifier.height(8.dp))
-            Text("Cost: ₹${dream.target}")
-            Text("Saved: ₹${dream.saved}")
-            dream.targetDate?.let { Text("Target Date: $it") }
+            Text("Cost: ₹${dream.targetAmount.toInt()}")
+            Text("Saved: ₹${dream.savedAmount.toInt()}")
+
+            dream.deadline?.let {
+                val formatted = formatDate(it)
+                Text("Target Date: $formatted")
+            }
 
             Spacer(modifier = Modifier.height(24.dp))
 
@@ -58,7 +66,7 @@ fun DreamDetailScreen(dreamId: Int) {
                             color = Color(0xFF2E7D32),
                             trackColor = Color(0xFFE8F5E9)
                         )
-                        Text("₹${dream.saved}", fontSize = 16.sp)
+                        Text("₹${dream.savedAmount.toInt()}", fontSize = 16.sp)
                     }
                     2 -> {
                         CircularProgressIndicator(
@@ -68,7 +76,7 @@ fun DreamDetailScreen(dreamId: Int) {
                             color = Color(0xFF1565C0),
                             trackColor = Color(0xFF7F2B0A)
                         )
-                        Text("₹${dream.target - dream.saved}", fontSize = 16.sp)
+                        Text("₹${(dream.targetAmount - dream.savedAmount).toInt()}", fontSize = 16.sp)
                     }
                 }
             }
@@ -76,12 +84,15 @@ fun DreamDetailScreen(dreamId: Int) {
             Spacer(modifier = Modifier.height(24.dp))
 
             Row {
-                Button(onClick = { /* TODO: edit navigation – open edit screen or show edit UI */ }, modifier = Modifier.weight(1f)) {
+                Button(
+                    onClick = { /* TODO: navigate to edit dream screen */ },
+                    modifier = Modifier.weight(1f)
+                ) {
                     Text("Edit")
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
-                    onClick = { /* TODO: delete dream via DashboardHelper/DAO & reallocate */ },
+                    onClick = { /* TODO: delete dream & reallocate funds */ },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
@@ -92,4 +103,9 @@ fun DreamDetailScreen(dreamId: Int) {
     } else {
         Text("Dream not found.", modifier = Modifier.padding(16.dp))
     }
+}
+
+private fun formatDate(timestamp: Long): String {
+    val sdf = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+    return sdf.format(Date(timestamp))
 }

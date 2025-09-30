@@ -1,3 +1,4 @@
+// AppDatabase.kt
 package app.dreamjar.model
 
 import android.content.Context
@@ -10,69 +11,42 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @Database(
-    entities = [
-        DreamEntity::class,
-        SubDreamEntity::class,
-        SavingsEntryEntity::class,
-        CategoryEntity::class,
-        TransferEntity::class,
-        LumpsumEntity::class,
-        BadgeEntity::class,
-        NotificationLogEntity::class,
-        AnalyticsEventEntity::class,
-        ArchiveEntity::class
-    ],
-    version = 1
+    entities = [DreamEntity::class, CategoryEntity::class, QuickSaveEntry::class],
+    version = 1,
+    exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dreamDao(): DreamDao
-    abstract fun savingsDao(): SavingsDao
     abstract fun categoryDao(): CategoryDao
+    abstract fun quickSaveDao(): QuickSaveDao
 
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
 
-        fun getInstance(context: Context): AppDatabase {
+        fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
-                    "dreamjar_db"
+                    "dreamjar.db"
                 )
-                    .addCallback(SeedCallback())
+                    .fallbackToDestructiveMigration()
+                    .addCallback(object : Callback() {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            super.onCreate(db)
+                            // Insert demo dreams when DB is first created
+                            CoroutineScope(Dispatchers.IO).launch {
+                                getDatabase(context).dreamDao().insertAll(
+                                    DreamEntity(name = "New Phone", target = 50000, saved = 15000, targetDate = "2025-12-31"),
+                                    DreamEntity(name = "Europe Trip", target = 200000, saved = 60000, targetDate = "2026-06-01"),
+                                    DreamEntity(name = "Guitar", target = 15000, saved = 4000, targetDate = "2025-11-20")
+                                )
+                            }
+                        }
+                    })
                     .build()
                 INSTANCE = instance
                 instance
-            }
-        }
-    }
-
-    private class SeedCallback : RoomDatabase.Callback() {
-        override fun onCreate(db: SupportSQLiteDatabase) {
-            super.onCreate(db)
-            // Pre-seed predefined categories on first DB creation
-            CoroutineScope(Dispatchers.IO).launch {
-                INSTANCE?.categoryDao()?.apply {
-                    val predefined = listOf(
-                        "Food",
-                        "Clothes",
-                        "Gadgets",
-                        "Entertainment",
-                        "Gifts",
-                        "Guilty Pleasure",
-                        "Travel",
-                        "Subscriptions",
-                        "Other"
-                    )
-                    predefined.forEach { name ->
-                        insertCategory(
-                            CategoryEntity(
-                                name = name,
-                                isPredefined = true
-                            )
-                        )
-                    }
-                }
             }
         }
     }

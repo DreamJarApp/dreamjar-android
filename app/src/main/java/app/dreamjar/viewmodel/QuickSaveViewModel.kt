@@ -1,44 +1,33 @@
-package app.dreamjar.viewmodel
+// H2v2 — QuickSaveViewModel.kt
+package app.dreamjar.helper
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.dreamjar.model.QuickSaveEntry
 import app.dreamjar.model.AppDatabase
-import app.dreamjar.model.CategoryEntity
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-class QuickSaveViewModel(app: Application) : AndroidViewModel(app) {
-    private val categoryDao = AppDatabase.getInstance(app).categoryDao()
+class QuickSaveViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val _categories = MutableStateFlow<List<CategoryEntity>>(emptyList())
-    val categories: StateFlow<List<CategoryEntity>> = _categories
+    private val db = AppDatabase.getDatabase(application)
+    private val quickSaveDao = db.quickSaveDao()
 
-    init {
-        loadCategories()
-    }
-
-    private fun loadCategories() {
+    /**
+     * Save a quick save entry.
+     * @param amount money saved
+     * @param category category name (from predefined list or "Other")
+     * @param rainyDay if true → money goes to Rainy Day fund only
+     */
+    fun saveQuickEntry(amount: Int, category: String, rainyDay: Boolean) {
         viewModelScope.launch {
-            _categories.value = categoryDao.getAllCategories()
+            val entry = QuickSaveEntry(
+                amount = amount,
+                category = category,
+                rainyDay = rainyDay,
+                timestamp = System.currentTimeMillis()
+            )
+            quickSaveDao.insertQuickSave(entry)
         }
-    }
-
-    fun handleCategorySave(input: String, onCapReached: () -> Unit): Boolean {
-        if (input.isBlank()) return false
-
-        viewModelScope.launch {
-            val count = categoryDao.getCategoryCount()
-            val exists = categoryDao.searchCategories(input).isNotEmpty()
-
-            if (!exists && count >= 30) {
-                onCapReached()
-            } else if (!exists) {
-                categoryDao.insertCategory(CategoryEntity(name = input, isPredefined = false))
-                loadCategories() // Refresh list
-            }
-        }
-        return true
     }
 }

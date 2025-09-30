@@ -1,116 +1,92 @@
-// A2v2 — DreamDetailActivity.kt
-
+// DreamDetailsActivity.kt (A3v2 - fixed for new Dream model)
+package app.dreamjar.ui.layout
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import app.dreamjar.helper.DashboardHelper
 import app.dreamjar.model.Dream
-import kotlin.math.roundToInt
+import java.text.SimpleDateFormat
+import java.util.*
 
-
-
-
-class DreamDetailActivity : ComponentActivity() {
+class DreamDetailsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val dreamId = intent.getIntExtra("dream_id", -1)
+        // TODO: Replace dummy dream with navigation arg or DB fetch
+        val dummyDream = Dream(
+            id = 1,
+            name = "New Phone",
+            targetAmount = 20000.0,
+            savedAmount = 7500.0,
+            deadline = System.currentTimeMillis() + (1000L * 60 * 60 * 24 * 30) // +30 days
+        )
 
         setContent {
-            MaterialTheme {
-                DreamDetailScreen(dreamId = dreamId)
-            }
+            DreamDetailsScreen(dream = dummyDream)
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DreamDetailScreen(dreamId: Int) {
-    val dream: Dream? = DashboardHelper.getDreams().find { it.id == dreamId }
-
-    if (dream != null) {
-        var mode by remember { mutableStateOf(0) } // 0 = %, 1 = saved, 2 = left
-        val progress = if (dream.target > 0) dream.saved.toFloat() / dream.target else 0f
-
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(dream.name, style = MaterialTheme.typography.headlineSmall)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text("Cost: ₹${dream.target}")
-            Text("Saved: ₹${dream.saved}")
-            dream.targetDate?.let { Text("Target Date: $it") }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // --- Progress Circle with 3 modes ---
-            Box(
-                modifier = Modifier
-                    .size(140.dp)
-                    .align(Alignment.CenterHorizontally)
-                    .clickable { mode = (mode + 1) % 3 },
-                contentAlignment = Alignment.Center
-            ) {
-                when (mode) {
-                    0 -> {
-                        CircularProgressIndicator(
-                            progress = progress,
-                            modifier = Modifier.fillMaxSize(),
-                            strokeWidth = 12.dp,
-                            color = Color(0xFF1565C0),
-                            trackColor = Color(0xFFE3F2FD)
-                        )
-                        Text("${(progress * 100).roundToInt()}%", fontSize = 16.sp)
-                    }
-                    1 -> {
-                        CircularProgressIndicator(
-                            progress = progress,
-                            modifier = Modifier.fillMaxSize(),
-                            strokeWidth = 12.dp,
-                            color = Color(0xFF2E7D32), // Dark Green
-                            trackColor = Color(0xFFE8F5E9)
-                        )
-                        Text("₹${dream.saved}", fontSize = 16.sp)
-                    }
-                    2 -> {
-                        CircularProgressIndicator(
-                            progress = progress,
-                            modifier = Modifier.fillMaxSize(),
-                            strokeWidth = 12.dp,
-                            color = Color(0xFF2E7D32),
-                           // color = Color(0xFF1565C0),
-                            trackColor = Color(0xFFd95b52) // ✅ Dark Brown
-                        )
-                        Text("₹${dream.target - dream.saved}", fontSize = 16.sp)
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Row {
-                Button(onClick = { /* TODO: edit */ }, modifier = Modifier.weight(1f)) {
-                    Text("Edit")
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(
-                    onClick = { /* TODO: delete */ },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Delete")
-                }
-            }
+fun DreamDetailsScreen(dream: Dream) {
+    Scaffold(
+        topBar = {
+            TopAppBar(title = { Text(dream.name) })
         }
-    } else {
-        Text("Dream not found.", modifier = Modifier.padding(16.dp))
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Target amount
+            Text(
+                text = "Target: ₹${dream.targetAmount}",
+                style = MaterialTheme.typography.bodyLarge
+            )
+
+            // Saved amount
+            Text(
+                text = "Saved: ₹${dream.savedAmount}",
+                style = MaterialTheme.typography.bodyLarge
+            )
+
+            // Deadline if available
+            dream.deadline?.let { ts ->
+                val formattedDate = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+                    .format(Date(ts))
+                Text(
+                    text = "Deadline: $formattedDate",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+
+            // Progress bar
+            val progress = (dream.savedAmount / dream.targetAmount)
+                .toFloat()
+                .coerceIn(0f, 1f)
+
+            LinearProgressIndicator(
+                progress = progress,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+
+            Text(
+                text = "${(progress * 100).toInt()}% complete",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 }
