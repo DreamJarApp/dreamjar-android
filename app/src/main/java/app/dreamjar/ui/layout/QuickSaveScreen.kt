@@ -1,230 +1,267 @@
-// L3v4 — QuickSaveScreen.kt
-package app.dreamjar.ui.layout
+package app.dreamjar.ui.quicksave
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.dreamjar.model.Dream
-import kotlin.math.roundToInt
+import app.dreamjar.model.DreamEntity
+import app.dreamjar.model.MissionEntity
+import app.dreamjar.ui.components.TriColorProgressBar
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuickSaveScreen(
-    dreams: List<Dream>,
-    categories: List<String>,
-    onSave: (amount: Double, category: String, rainyDay: Boolean) -> Unit,
-    onCancel: () -> Unit
+    dreams: List<DreamEntity>,
+    missions: List<MissionEntity>,
+    onSave: (amount: Int, category: String, rainyDay: Boolean, targetId: Int?) -> Unit,
+    onCancel: () -> Unit,
+    currencySymbol: String = "₹"
 ) {
-    var amount by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("Other") }
-    var customCategory by remember { mutableStateOf("") }
-    var rainyDay by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // --- Amount field ---
-            UnderlineTextField(
-                value = amount,
-                onValueChange = { if (it.all { c -> c.isDigit() }) amount = it },
-                label = "Amount",
-                prefix = "₹",
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Next
-                )
-            )
+    var amountText by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("Other") }
+    val categories = listOf("Food", "Clothes", "Entertainment", "Gadgets", "Gifts", "Guilty Pleasure", "Other")
+    val categoryIcons = mapOf(
+        "Food" to Icons.Default.Restaurant,
+        "Clothes" to Icons.Default.Checkroom,
+        "Entertainment" to Icons.Default.Movie,
+        "Gadgets" to Icons.Default.PhoneAndroid,
+        "Gifts" to Icons.Default.CardGiftcard,
+        "Guilty Pleasure" to Icons.Default.EmojiEmotions,
+        "Other" to Icons.Default.MoreHoriz
+    )
 
-            Spacer(modifier = Modifier.height(24.dp))
+    var rainyChecked by remember { mutableStateOf(false) }
+    var selectedMissionId by remember { mutableStateOf<Int?>(null) }
+    var selectedDreamId by remember { mutableStateOf<Int?>(null) }
 
-            // --- Category dropdown ---
-            var expanded by remember { mutableStateOf(false) }
-            Box(modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = { expanded = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(category)
+    var showSplash by remember { mutableStateOf(false) }
+    var lastSavedAmount by remember { mutableStateOf(0) }
+
+    var catExpanded by remember { mutableStateOf(false) }
+
+    Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        // Center fields
+        Column(
+            modifier = Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // ---------- Amount field ----------
+            Row(
+                modifier = Modifier.fillMaxWidth(0.9f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(currencySymbol, fontSize = 20.sp, modifier = Modifier.padding(end = 8.dp))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text("Amount", color = Color.Gray, fontSize = 12.sp)
+                    BasicTextField(
+                        value = amountText,
+                        onValueChange = { new -> amountText = new.filter { it.isDigit() } },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        textStyle = TextStyle(fontSize = 20.sp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Divider(modifier = Modifier.height(2.dp), color = Color.Gray)
                 }
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    categories.forEach { cat ->
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // ---------- Category dropdown ----------
+            ExposedDropdownMenuBox(
+                expanded = catExpanded,
+                onExpandedChange = { catExpanded = !catExpanded },
+                modifier = Modifier.fillMaxWidth(0.9f)
+            ) {
+                TextField(
+                    value = selectedCategory,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Category") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(catExpanded) },
+                    modifier = Modifier
+                        .menuAnchor()
+                        .fillMaxWidth(),
+                    colors = TextFieldDefaults.textFieldColors(
+                        containerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Gray,
+                        unfocusedIndicatorColor = Color.Gray
+                    )
+                )
+                ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
+                    categories.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(cat) },
+                            text = { Text(option) },
+                            leadingIcon = { categoryIcons[option]?.let { ic -> Icon(ic, contentDescription = option) } },
                             onClick = {
-                                category = cat
-                                expanded = false
+                                selectedCategory = option
+                                catExpanded = false
                             }
                         )
                     }
                 }
             }
 
-            // --- Custom category if "Other" ---
-            if (category == "Other") {
-                Spacer(modifier = Modifier.height(12.dp))
-                UnderlineTextField(
-                    value = customCategory,
-                    onValueChange = { customCategory = it },
-                    label = "Custom category",
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Text,
-                        imeAction = ImeAction.Done
-                    )
-                )
-            }
+            Spacer(modifier = Modifier.height(8.dp))
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // --- Rainy Day Toggle ---
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable { rainyDay = !rainyDay }
-            ) {
+            // ---------- Rainy checkbox ----------
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
-                    checked = rainyDay,
-                    onCheckedChange = { rainyDay = it }
+                    checked = rainyChecked,
+                    onCheckedChange = {
+                        rainyChecked = it
+                        if (it) {
+                            selectedMissionId = null
+                            selectedDreamId = null
+                        }
+                    }
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Send all to Rainy Day Fund")
+                Text("Save to Rainy Day Fund")
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // --- Progress Section ---
-            val amt = amount.toDoubleOrNull() ?: 0.0
-            if (rainyDay) {
-                Text(
-                    text = if (amt > 0) "₹$amt will be saved to Rainy Day Fund" else "Enter amount to save",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFF1565C0),
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                )
-            } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(dreams.size) { index ->
-                        val dream = dreams[index]
-                        val baseProgress = if (dream.targetAmount > 0)
-                            dream.savedAmount.toFloat() / dream.targetAmount.toFloat()
-                        else 0f
-                        val projected = if (dream.targetAmount > 0)
-                            (dream.savedAmount + amt / dreams.size).toFloat() / dream.targetAmount.toFloat()
-                        else baseProgress
+            // ---------- Dreams & Missions ----------
+            if (!rainyChecked) {
+                LazyColumn(modifier = Modifier.height(240.dp).fillMaxWidth()) {
+                    // Missions
+                    items(missions) { mission ->
+                        val members = dreams.filter { it.missionId == mission.id }
+                        val saved = members.sumOf { it.savedAmount }
+                        val target = members.sumOf { it.targetAmount }
+                        val entered = amountText.toIntOrNull() ?: 0
+                        val savedProgress = if (target > 0) saved.toFloat() / target else 0f
+                        val newProgress = if (target > 0) (saved + entered).toFloat() / target else savedProgress
 
-                        val animatedExtra by animateFloatAsState(
-                            targetValue = if (amt > 0) projected - baseProgress else 0f
-                        )
-
-                        Column {
-                            Text(dream.name, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(10.dp)
-                                    .background(Color.LightGray.copy(alpha = 0.3f))
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(baseProgress)
-                                        .background(Color(0xFFA5D6A7)) // Green
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp)
+                                .clickable {
+                                    selectedMissionId = mission.id
+                                    selectedDreamId = null
+                                },
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(mission.name, style = MaterialTheme.typography.bodyLarge)
+                                Spacer(modifier = Modifier.height(6.dp))
+                                TriColorProgressBar(
+                                    savedProgress = savedProgress,
+                                    newProgress = newProgress,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(baseProgress + animatedExtra)
-                                        .background(Color(0xFF90A4AE)) // Muted gray-blue
+                            }
+                        }
+                    }
+
+                    // Standalone dreams
+                    items(dreams.filter { it.missionId == null && !it.isRainyFund }) { dream ->
+                        val saved = dream.savedAmount
+                        val target = dream.targetAmount
+                        val entered = amountText.toIntOrNull() ?: 0
+                        val savedProgress = if (target > 0) saved.toFloat() / target else 0f
+                        val newProgress = if (target > 0) (saved + entered).toFloat() / target else savedProgress
+
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp)
+                                .clickable {
+                                    selectedDreamId = dream.id
+                                    selectedMissionId = null
+                                },
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(dream.name, style = MaterialTheme.typography.bodyLarge)
+                                Spacer(modifier = Modifier.height(6.dp))
+                                TriColorProgressBar(
+                                    savedProgress = savedProgress,
+                                    newProgress = newProgress,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
                         }
                     }
                 }
+            } else {
+                val rainy = dreams.find { it.isRainyFund }
+                Text("So far saved: ₹${rainy?.savedAmount ?: 0}")
+                if (lastSavedAmount > 0) Text("Added ₹$lastSavedAmount this time")
             }
         }
 
-        // --- Save + Cancel buttons ---
-        Column(modifier = Modifier.fillMaxWidth()) {
+        // ---------- Save/Cancel ----------
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+        ) {
             Button(
                 onClick = {
-                    val amtDouble = amount.toDoubleOrNull() ?: 0.0
-                    if (amtDouble > 0) {
-                        val finalCategory = if (category == "Other" && customCategory.isNotBlank()) {
-                            customCategory
-                        } else {
-                            category
-                        }
-                        onSave(amtDouble, finalCategory, rainyDay)
+                    val amt = amountText.toIntOrNull() ?: 0
+                    if (amt <= 0) {
+                        Toast.makeText(context, "Please enter a valid amount (integer > 0)", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    lastSavedAmount = amt
+                    showSplash = true
+                    val targetId = when {
+                        rainyChecked -> null
+                        selectedMissionId != null -> selectedMissionId
+                        selectedDreamId != null -> selectedDreamId
+                        else -> null
+                    }
+                    onSave(amt, selectedCategory, rainyChecked, targetId)
+                    scope.launch {
+                        delay(2500)
+                        showSplash = false
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Save")
-            }
-            OutlinedButton(
-                onClick = { onCancel() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-            ) {
+            ) { Text("Save Now") }
+
+            OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
                 Text("Cancel")
             }
         }
-    }
-}
 
-@Composable
-fun UnderlineTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    prefix: String? = null,
-    keyboardOptions: KeyboardOptions,
-    modifier: Modifier = Modifier
-) {
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        textStyle = TextStyle(fontSize = 16.sp, color = Color.Black),
-        singleLine = true,
-        keyboardOptions = keyboardOptions,
-        modifier = modifier.fillMaxWidth()
-    ) { innerTextField ->
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (prefix != null) {
-                    Text(prefix, fontSize = 16.sp, color = Color.Black)
-                    Spacer(Modifier.width(4.dp))
-                }
-                Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
-                        Text(label, color = Color.Gray, fontSize = 16.sp)
-                    }
-                    innerTextField()
+        // ---------- Splash overlay ----------
+        if (showSplash) {
+            Surface(color = Color.White.copy(alpha = 0.95f), modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("✔", style = MaterialTheme.typography.displayLarge, color = Color(0xFF1565C0))
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("Congratulations — saved ₹$lastSavedAmount!", fontSize = 18.sp)
                 }
             }
-            Spacer(modifier = Modifier.height(2.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Color.LightGray.copy(alpha = 0.6f)) // Engraved style
-            )
         }
     }
 }

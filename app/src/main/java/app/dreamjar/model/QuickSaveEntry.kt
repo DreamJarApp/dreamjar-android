@@ -9,5 +9,5 @@ data class QuickSaveEntry(
     val amount: Int,
     val category: String,
     val rainyDay: Boolean,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long
 )
